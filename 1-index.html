@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>donovan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pinyon+Script&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background:#fff; color:#111; font-family: Arial, Helvetica, sans-serif; display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:10px; padding:8px 14px; border-bottom:1px solid #e5e5e5; }
+  header h1 { flex:1; font-family:'Pinyon Script','Snell Roundhand','Brush Script MT',cursive; font-style:italic; font-weight:normal; font-size:38px; line-height:1.1; color:#222; }
+  .ib { width:36px; height:36px; border-radius:50%; padding:0; background:#eee; color:#444; font-size:17px; border:1px solid #ddd; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  .ib.on { background:#2c5c2c; color:#fff; border-color:#2c5c2c; }
+  .ib img { width:100%; height:100%; object-fit:cover; }
+  #msgs { flex:1; overflow-y:auto; padding:12px 12px 4px; }
+  .m { display:flex; gap:8px; margin-bottom:10px; max-width:88%; align-items:flex-start; }
+  .m.me { margin-left:auto; flex-direction:row-reverse; }
+  .av { width:30px; height:30px; border-radius:50%; flex:none; overflow:hidden; color:#fff; font-size:14px; font-weight:bold; display:flex; align-items:center; justify-content:center; }
+  .av img { width:100%; height:100%; object-fit:cover; }
+  .c { min-width:0; }
+  .m.me .c { text-align:right; }
+  .u { font-size:12px; font-weight:bold; margin-bottom:2px; }
+  .t { font-size:11px; color:#999; margin-left:6px; font-weight:normal; }
+  .b { display:inline-block; background:#f0f0f0; border-radius:12px; padding:7px 11px; font-size:14px; line-height:1.35; overflow-wrap:anywhere; white-space:pre-wrap; text-align:left; }
+  .m.me .b { background:#dcf2dc; }
+  .m.big { max-width:100%; margin:6px 0 14px; }
+  .m.big .b { background:none; padding:0; border-radius:0; font-family:'Pinyon Script','Snell Roundhand','Brush Script MT',cursive; font-style:italic; font-size:36px; line-height:1.15; color:#111; }
+  #f { display:flex; gap:8px; padding:10px; border-top:1px solid #e5e5e5; }
+  #t { flex:1; background:#fff; border:1px solid #ccc; border-radius:20px; color:#111; padding:10px 14px; font-size:16px; outline:none; min-width:0; }
+  #t:focus { border-color:#3a3; }
+  button { background:#2c5c2c; color:#fff; border:none; border-radius:20px; padding:0 18px; font-size:16px; cursor:pointer; }
+  #err { color:#c55; font-size:12px; padding:4px 14px; display:none; }
+  #info { color:#777; font-size:12px; padding:4px 14px; display:none; background:#f7f7f7; }
+  #ask { position:fixed; inset:0; background:#efe6d4; color:#111; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px; text-align:center; overflow:auto; }
+  #ask.hidden { display:none; }
+  #ask .logo { font-family:'Pinyon Script','Snell Roundhand','Brush Script MT',cursive; font-style:italic; font-size:54px; line-height:1; color:#000; }
+  #ask h2 { font-family:Georgia,'Times New Roman',serif; font-weight:normal; font-size:40px; color:#000; }
+  #ask p { font-size:16px; color:#111; max-width:300px; line-height:1.4; }
+  #ask #pav { width:112px; height:112px; border-radius:50%; background:#fff; border:2px solid #000; color:#000; font-size:14px; padding:0; overflow:hidden; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.25; }
+  #ask #pav img { width:100%; height:100%; object-fit:cover; }
+  #ask input[type=text] { width:260px; background:#fff; color:#000; border:2px solid #000; border-radius:0; padding:12px 14px; font-size:16px; outline:none; text-align:center; }
+  #ask #go { background:#000; color:#fff; border:2px solid #000; border-radius:0; padding:13px 40px; font-size:16px; }
+  #ask #go:disabled { background:#efe6d4; color:#888; border-color:#888; cursor:not-allowed; }
+</style>
+</head>
+<body>
+<header>
+  <h1>donovan</h1>
+  <button class="ib" id="lock" type="button" title="Salon privé chiffré">🔓</button>
+  <button class="ib" id="avb" type="button" title="Mon profil"><span>👤</span></button>
+  <input type="file" id="avf" accept="image/*" style="display:none">
+</header>
+<div id="info"></div>
+<div id="ask">
+  <div class="logo">donovan</div>
+  <h2>Bienvenue</h2>
+  <p>Personnalise ton profil avant de commencer.</p>
+  <button id="pav" type="button">Ajouter une photo</button>
+  <input id="nick" type="text" maxlength="20" autocomplete="off" placeholder="Ton pseudo">
+  <button id="go" type="button" disabled>Continuer</button>
+</div>
+<main id="msgs"></main>
+<div id="err">connexion perdue… ça revient tout seul</div>
+<form id="f">
+  <input id="t" autocomplete="off" placeholder="Message…" maxlength="500">
+  <button type="submit">➤</button>
+</form>
+<script>
+(function () {
+  var SUPA_URL = 'https://yascqopdkfglhslbnbmw.supabase.co';
+  var SUPA_KEY = 'sb_publishable_m2IiCyaE3hcW77y4ZNZOew_OwkZESAI';
+  var sb = window.supabase.createClient(SUPA_URL, SUPA_KEY);
+  var $ = function (id) { return document.getElementById(id); };
+  var msgs = $('msgs'), form = $('f'), input = $('t'), err = $('err'), info = $('info');
+  var lockBtn = $('lock'), avb = $('avb'), avf = $('avf');
+
+  // ---------- profil obligatoire (pseudo + photo) ----------
+  var profiles = {};
+  var user = (localStorage.getItem('zzzuser') || '').trim();
+  var myAv = localStorage.getItem('zzzavatar') || '';
+  var ask = $('ask'), nick = $('nick'), pav = $('pav'), go = $('go');
+  var draftAv = '';
+  function goodAv(a) { return typeof a === 'string' && a.indexOf('data:image/jpeg;base64,') === 0 && a.length < 20000; }
+  function checkForm() { go.disabled = !((nick.value || '').trim() && draftAv); }
+  function showPav() {
+    pav.innerHTML = '';
+    if (draftAv) { var i = document.createElement('img'); i.src = draftAv; i.alt = ''; pav.appendChild(i); }
+    else pav.textContent = 'Ajouter une photo';
+  }
+  function openProfile() {
+    nick.value = user; draftAv = goodAv(myAv) ? myAv : '';
+    showPav(); checkForm(); ask.className = '';
+  }
+  function resizeFile(f, cb) {
+    var url = URL.createObjectURL(f), img = new Image();
+    img.onload = function () {
+      var S = 72, c = document.createElement('canvas'); c.width = c.height = S;
+      var m = Math.min(img.width, img.height), sx = (img.width - m) / 2, sy = (img.height - m) / 2;
+      c.getContext('2d').drawImage(img, sx, sy, m, m, 0, 0, S, S);
+      URL.revokeObjectURL(url); cb(c.toDataURL('image/jpeg', 0.75));
+    };
+    img.onerror = function () { cb(''); };
+    img.src = url;
+  }
+  var pf = $('avf');
+  pav.onclick = function () { pf.click(); };
+  pf.onchange = function () {
+    var f = pf.files && pf.files[0]; if (!f) return;
+    resizeFile(f, function (d) { if (d) { draftAv = d; showPav(); checkForm(); } });
+    pf.value = '';
+  };
+  nick.oninput = checkForm;
+  nick.onkeydown = function (e) { if (e.key === 'Enter' && !go.disabled) go.click(); };
+  go.onclick = function () {
+    var n = (nick.value || '').trim().slice(0, 20);
+    if (!n || !draftAv) return;
+    user = n; myAv = draftAv;
+    localStorage.setItem('zzzuser', user); localStorage.setItem('zzzavatar', myAv);
+    profiles[user] = myAv; ask.className = 'hidden';
+    sb.from('profiles').upsert({ author: user, avatar: myAv, updated_at: new Date().toISOString() }, { onConflict: 'author' })
+      .then(function (r) { if (r.error) showInfo('Photo non enregistrée, réessaie via ton profil.'); });
+    refreshAvatars(); input.focus();
+  };
+
+  // ---------- chiffrement (clé dans l'adresse après #) ----------
+  var secret = decodeURIComponent((location.hash || '').replace(/^#/, ''));
+  var cryptoKey = null;
+  var enc = new TextEncoder(), dec = new TextDecoder();
+  function b64(buf) { var s = ''; new Uint8Array(buf).forEach(function (c) { s += String.fromCharCode(c); }); return btoa(s); }
+  function unb64(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function initKey() {
+    if (!secret || !window.crypto || !crypto.subtle) return Promise.resolve();
+    return crypto.subtle.importKey('raw', enc.encode(secret), 'PBKDF2', false, ['deriveKey'])
+      .then(function (km) {
+        return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('donovan-chat-v1'), iterations: 100000, hash: 'SHA-256' },
+          km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      }).then(function (k) { cryptoKey = k; });
+  }
+  function encrypt(text) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, cryptoKey, enc.encode(text)).then(function (ct) {
+      var all = new Uint8Array(12 + ct.byteLength); all.set(iv, 0); all.set(new Uint8Array(ct), 12);
+      return 'enc1:' + b64(all);
+    });
+  }
+  // renvoie le texte clair, ou null si ce message n'est pas pour ce salon
+  function decrypt(content) {
+    content = content || '';
+    var isEnc = content.indexOf('enc1:') === 0;
+    if (!cryptoKey) return Promise.resolve(isEnc ? null : content);
+    if (!isEnc) return Promise.resolve(null);
+    try {
+      var all = unb64(content.slice(5));
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, cryptoKey, all.slice(12))
+        .then(function (pt) { return dec.decode(pt); }, function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
+  function showInfo(t) { info.textContent = t; info.style.display = t ? 'block' : 'none'; }
+  lockBtn.onclick = function () {
+    if (secret) {
+      var link = location.href;
+      if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { showInfo('🔒 Lien du salon privé copié. Seuls ceux qui ont ce lien complet lisent les messages.'); });
+      else showInfo('🔒 Salon privé : partage l\'adresse complète (avec le # à la fin).');
+      return;
+    }
+    var a = new Uint8Array(12); crypto.getRandomValues(a);
+    var s = ''; a.forEach(function (x) { s += 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]; });
+    location.hash = s; location.reload();
+  };
+  lockBtn.className = 'ib' + (secret ? ' on' : '');
+  lockBtn.textContent = secret ? '🔒' : '🔓';
+  if (secret) showInfo('🔒 Salon privé chiffré : messages illisibles sans ce lien complet. Touche le cadenas pour copier le lien.');
+
+  // ---------- avatars ----------
+  
+  function hue(name) { var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360; return h; }
+  function avatarEl(name, cls) {
+    var d = document.createElement('div'); d.className = cls || 'av';
+    var a = profiles[name];
+    if (goodAv(a)) { var i = document.createElement('img'); i.src = a; i.alt = ''; d.appendChild(i); }
+    else { d.style.background = 'hsl(' + hue(name || '?') + ',55%,50%)'; d.textContent = (name || '?').charAt(0).toUpperCase(); }
+    return d;
+  }
+  function refreshMe() {
+    avb.innerHTML = '';
+    var a = profiles[user];
+    if (goodAv(a)) { var i = document.createElement('img'); i.src = a; avb.appendChild(i); } else avb.textContent = '👤';
+  }
+  function refreshAvatars() {
+    var els = msgs.querySelectorAll('.av');
+    els.forEach(function (el) {
+      var n = el.getAttribute('data-n'); var nu = avatarEl(n); nu.setAttribute('data-n', n);
+      el.replaceWith(nu);
+    });
+    refreshMe();
+  }
+  function setProfile(p) { if (p && p.author) { profiles[p.author] = p.avatar; } }
+  sb.from('profiles').select('author,avatar').then(function (r) { (r.data || []).forEach(setProfile); refreshAvatars(); });
+  sb.channel('profiles-live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, function (p) { setProfile(p.new); refreshAvatars(); })
+    .subscribe();
+
+  avb.onclick = openProfile;
+
+  // ---------- affichage des messages ----------
+  var seen = {};
+  var chain = Promise.resolve();
+  function scrollDown() { msgs.scrollTop = msgs.scrollHeight; }
+  function render(m, text) {
+    var big = !!m.big;
+    var d = document.createElement('div');
+    d.className = 'm' + (m.author === user && !big ? ' me' : '') + (big ? ' big' : '');
+    var c = document.createElement('div'); c.className = 'c';
+    if (!big) {
+      var a = avatarEl(m.author); a.setAttribute('data-n', m.author || '?'); d.appendChild(a);
+      var u = document.createElement('div'); u.className = 'u';
+      u.style.color = 'hsl(' + hue(m.author || '?') + ',65%,40%)';
+      u.textContent = m.author || '?';
+      var t = document.createElement('span'); t.className = 't';
+      var dt = new Date(m.created_at || Date.now());
+      t.textContent = ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2);
+      u.appendChild(t); c.appendChild(u);
+    }
+    var b = document.createElement('div'); b.className = 'b'; b.textContent = text;
+    c.appendChild(b); d.appendChild(c);
+    msgs.appendChild(d); scrollDown();
+  }
+  function add(m) {
+    if (!m || !m.id || seen[m.id]) return;
+    seen[m.id] = 1;
+    chain = chain.then(function () { return decrypt(m.content); }).then(function (text) { if (text !== null) render(m, text); });
+  }
+
+  initKey().then(function () {
+    sb.from('messages').select('id,author,content,created_at,big')
+      .order('created_at', { ascending: true }).limit(500)
+      .then(function (r) { (r.data || []).forEach(add); chain.then(scrollDown); });
+    sb.channel('chat-live')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, function (p) { add(p.new); })
+      .subscribe(function (status) { err.style.display = (status === 'SUBSCRIBED' || status === 'CLOSED') ? 'none' : 'block'; });
+  });
+
+  // ---------- envoi ----------
+  var adminKey = localStorage.getItem('zzzadmin') || '';
+  form.onsubmit = function (e) {
+    e.preventDefault();
+    var text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    if (text.indexOf('/admin') === 0) {
+      var k = text.slice(6).trim();
+      if (k === 'off') { adminKey = ''; localStorage.removeItem('zzzadmin'); showInfo('Mode titre désactivé.'); }
+      else if (k) { adminKey = k; localStorage.setItem('zzzadmin', k); showInfo('Mode titre activé : tes messages s\'affichent en grand. (/admin off pour quitter)'); }
+      return;
+    }
+    var p = cryptoKey ? encrypt(text) : Promise.resolve(text);
+    p.then(function (content) {
+      var q = adminKey
+        ? sb.rpc('post_big', { secret: adminKey, a: user, c: content })
+        : sb.from('messages').insert({ author: user, content: content });
+      return q;
+    }).then(function (r) {
+      if (r && r.error) {
+        err.textContent = adminKey ? 'mode titre refusé (mauvais code ?)' : 'connexion perdue… ça revient tout seul';
+        err.style.display = 'block'; setTimeout(function () { err.style.display = 'none'; err.textContent = 'connexion perdue… ça revient tout seul'; }, 4000);
+      }
+    });
+    input.focus();
+  };
+  refreshMe();
+  if (user && goodAv(myAv)) { profiles[user] = myAv; ask.className = 'hidden'; refreshMe(); } else { openProfile(); }
+})();
+</script>
+</body>
+</html>
